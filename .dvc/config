@@ -1,0 +1,5 @@
+[core]
+    remote = azureremote
+['remote "azureremote"']
+    url = azure://dvc-store/incident-sla
+    account_name = mlwincidentsla1554622002
