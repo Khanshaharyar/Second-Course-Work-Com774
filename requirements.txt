@@ -4,5 +4,9 @@ scikit-learn==1.5.2
 matplotlib==3.9.2
 mlflow==2.22.1
 azureml-mlflow==1.62.0.post7
+azure-ai-ml==1.35.2
+azure-identity==1.27.1
+azure-storage-blob==12.27.1
+azure-storage-file-datalake==12.22.0
 PyYAML==6.0.2
 pytest==8.3.3

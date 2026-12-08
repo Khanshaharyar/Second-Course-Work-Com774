@@ -13,3 +13,4 @@ azureml/
 *.pdf
 *.md
 **/__pycache__/
+config.json

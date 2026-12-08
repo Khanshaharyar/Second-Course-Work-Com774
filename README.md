@@ -13,7 +13,7 @@ The project covers the MLOps lifecycle after the data pipeline built in Coursewo
 | Experiment tracking | MLflow (local `mlruns/` and the Azure ML workspace tracking server) |
 | Testing | `pytest` unit, data and model tests, plus an evaluation quality gate in the pipeline |
 | CI | GitHub Actions runs the test suite on every push |
-| Orchestration | DVC pipeline locally, Azure ML pipeline job (PaaS) in the cloud |
+| Orchestration | DVC pipeline locally, Azure ML pipeline job (PaaS) in the cloud, submitted with the Azure ML Python SDK |
 | Deployment | Azure ML managed online endpoint serving the registered MLflow model |
 
 ## Dataset
@@ -31,7 +31,7 @@ The raw data is not stored in Git. It is downloaded by the `ingest` stage and ve
 flowchart LR
     UCI[(UCI repository)] -->|data_ingestion.py| RAW[Raw event log CSV]
     RAW -->|dvc add / dvc push| BLOB[(Azure Blob Storage<br/>DVC remote)]
-    RAW -->|az ml data create| ASSET[Azure ML data asset<br/>incident-event-log:1]
+    RAW -->|Studio upload| ASSET[Azure ML data asset<br/>incident-event-log:1]
 
     subgraph AML[Azure ML pipeline job on cpu-cluster]
         direction LR
@@ -83,6 +83,7 @@ The result is written to `quality_gate.json` and logged to MLflow as `deploy_fla
 │   ├── endpoint.yml                Managed online endpoint
 │   ├── environment.yml             Azure ML environment
 │   ├── pipeline.yml                Pipeline job wiring the four components
+│   ├── run_pipeline.py             Submits the pipeline with the Azure ML Python SDK
 │   └── sample_request.json         Example request for the endpoint
 ├── notebooks/                      Coursework 1 exploration and cleaning notebook
 ├── src/
@@ -182,69 +183,59 @@ The tests use a small synthetic event log, so they run without the real dataset.
 
 ## Running on Azure Machine Learning
 
-The commands below are run in **Azure Cloud Shell (Bash)**, which already has the Azure CLI and the `ml` extension. Replace the names to suit your subscription.
+The workspace resources are created in the Azure portal and Azure ML Studio. The pipeline is submitted from your machine with the Azure ML Python SDK (installed by `requirements.txt`), which signs in through the browser, so the Azure CLI is not required.
 
-### 1. Set up the workspace
+### 1. Create the workspace and get its config
 
-```bash
-git clone https://github.com/Khanshaharyar/Second-Course-Work-Com774.git
-cd Second-Course-Work-Com774
+1. In https://portal.azure.com create an **Azure Machine Learning** workspace (for example resource group `rg-incident-sla`, workspace `mlw-incident-sla`, region `swedencentral`).
+2. On the workspace **Overview** page click **Download config.json** and save it in the repository root. It is ignored by Git.
+3. Click **Launch studio** to open Azure ML Studio.
 
-RG=rg-incident-sla
-WS=mlw-incident-sla
-LOCATION=uksouth
+### 2. Create compute, environment and data asset in Studio
 
-az group create --name $RG --location $LOCATION
-az ml workspace create --name $WS --resource-group $RG --location $LOCATION
-az configure --defaults group=$RG workspace=$WS
-```
+The pipeline refers to these by name, so use the names exactly:
 
-### 2. Create compute, environment and data asset
-
-```bash
-az ml compute create --file azureml/compute.yml
-az ml environment create --file azureml/environment.yml
-
-python3 -m src.components.data_ingestion --output_dir artifacts/raw
-az ml data create --file azureml/data.yml
-```
+| Studio page | Name | Settings |
+|---|---|---|
+| Compute > Compute clusters > + New | `cpu-cluster` | `Standard_DS2_v2`, min nodes 0, max nodes 1, idle 120 s |
+| Environments > Custom environments > + Create | `incident-sla-env` | image `mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu22.04:latest`, conda file `azureml/conda.yml` |
+| Data > + Create | `incident-event-log` | type File (uri_file), upload `artifacts/raw/incident_event_log.csv` (from `dvc repro` or `dvc pull`) |
 
 The environment image builds in the background the first time it is used (about 10 minutes).
 
-### 3. Run the pipeline (two iterations)
+### 3. Run the pipeline (model iterations)
+
+From the repository root with the virtual environment active:
 
 ```bash
-az ml job create --file azureml/pipeline.yml --set inputs.model_type=logistic_regression
-az ml job create --file azureml/pipeline.yml --set inputs.model_type=random_forest
+python azureml/run_pipeline.py --model_type logistic_regression
+python azureml/run_pipeline.py --model_type random_forest
+python azureml/run_pipeline.py --model_type gradient_boosting --max_depth 6
 ```
 
-Open the job link printed by each command to follow the pipeline graph in Azure ML Studio. Metrics, plots and the quality gate result appear under each step. Compare both runs in **Jobs > incident-sla-mlops**, and see registered versions in **Models > incident-sla-model**.
+A browser window asks you to sign in the first time. Each command uploads `src/`, submits `azureml/pipeline.yml` and prints the Studio link to the job, where the pipeline graph, metrics, plots and the quality gate result appear under each step. Compare runs in **Jobs > incident-sla-mlops**, and see registered versions in **Models > incident-sla-model**.
+
+To see the quality gate block a weaker model:
+
+```bash
+python azureml/run_pipeline.py --model_type logistic_regression --c 0.0001
+```
+
+To use the components in the Studio Designer canvas, register them once with `python azureml/run_pipeline.py --register_components`. If your account has several tenants, add `--tenant_id <tenant-id>`.
 
 ### 4. Deploy the latest registered model
 
-```bash
-ENDPOINT=incident-sla-$RANDOM
-MODEL_VERSION=$(az ml model show --name incident-sla-model --label latest --query version -o tsv)
-
-az ml online-endpoint create --file azureml/endpoint.yml --name $ENDPOINT
-az ml online-deployment create --file azureml/deployment.yml \
-  --endpoint-name $ENDPOINT \
-  --set model=azureml:incident-sla-model:$MODEL_VERSION \
-  --all-traffic
-
-az ml online-endpoint invoke --name $ENDPOINT --request-file azureml/sample_request.json
-```
+1. In Studio open **Models > incident-sla-model**, select the latest version, then **Deploy > Real-time endpoint**.
+2. Choose `Standard_DS2_v2`, instance count 1, a unique endpoint name, key-based authentication and deployment name `blue`. No scoring script is needed because the model is an MLflow model.
+3. When the deployment has succeeded, open the endpoint's **Test** tab and paste the contents of `azureml/sample_request.json`.
 
 The response is a list of predictions, where `1` means the incident is expected to exceed its SLA.
 
 ### 5. Clean up
 
-Managed online endpoints are billed while they exist. Delete the endpoint after testing, and delete the resource group when finished:
+Managed online endpoints are billed while they exist. Delete the endpoint in **Studio > Endpoints** after testing, and delete the resource group in the portal when finished.
 
-```bash
-az ml online-endpoint delete --name $ENDPOINT --yes
-az group delete --name $RG --yes
-```
+The YAML files in `azureml/` (`compute.yml`, `environment.yml`, `data.yml`, `endpoint.yml`, `deployment.yml`) describe the same resources and can be used with the Azure ML CLI v2 (`az ml <resource> create --file ...`) as an alternative to the Studio steps.
 
 ## Data versioning with DVC
 
