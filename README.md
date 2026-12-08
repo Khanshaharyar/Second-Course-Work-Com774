@@ -79,6 +79,7 @@ The result is written to `quality_gate.json` and logged to MLflow as `deploy_fla
 │   ├── compute.yml                 CPU cluster, scales to zero when idle
 │   ├── conda.yml                   Python dependencies for the cloud environment
 │   ├── data.yml                    Data asset definition for the raw event log
+│   ├── deploy.py                   Deploys, tests and deletes the online endpoint
 │   ├── deployment.yml              Managed online deployment
 │   ├── endpoint.yml                Managed online endpoint
 │   ├── environment.yml             Azure ML environment
@@ -225,15 +226,20 @@ To use the components in the Studio Designer canvas, register them once with `py
 
 ### 4. Deploy the latest registered model
 
-1. In Studio open **Models > incident-sla-model**, select the latest version, then **Deploy > Real-time endpoint**.
-2. Choose `Standard_DS2_v2`, instance count 1, a unique endpoint name, key-based authentication and deployment name `blue`. No scoring script is needed because the model is an MLflow model.
-3. When the deployment has succeeded, open the endpoint's **Test** tab and paste the contents of `azureml/sample_request.json`.
+```bash
+python azureml/deploy.py deploy
+python azureml/deploy.py test --endpoint_name <endpoint-name>
+```
 
-The response is a list of predictions, where `1` means the incident is expected to exceed its SLA.
+`deploy` creates a managed online endpoint with a generated name, deploys the latest registered version of `incident-sla-model` (or `--model_version N`) as deployment `blue` with all traffic, and prints the endpoint name. The model is an MLflow model, so no scoring script is needed. `test` sends `azureml/sample_request.json` and prints the predictions, where `1` means the incident is expected to exceed its SLA. The same request can be pasted into the endpoint's **Test** tab in Studio.
 
 ### 5. Clean up
 
-Managed online endpoints are billed while they exist. Delete the endpoint in **Studio > Endpoints** after testing, and delete the resource group in the portal when finished.
+Managed online endpoints are billed while they exist. Delete the endpoint after testing, and delete the resource group in the portal when finished:
+
+```bash
+python azureml/deploy.py delete --endpoint_name <endpoint-name>
+```
 
 The YAML files in `azureml/` (`compute.yml`, `environment.yml`, `data.yml`, `endpoint.yml`, `deployment.yml`) describe the same resources and can be used with the Azure ML CLI v2 (`az ml <resource> create --file ...`) as an alternative to the Studio steps.
 
