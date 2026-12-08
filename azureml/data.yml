@@ -1,0 +1,6 @@
+$schema: https://azuremlschemas.azureedge.net/latest/data.schema.json
+name: incident-event-log
+version: 1
+type: uri_file
+description: UCI Incident Management Process Enriched Event Log (raw ServiceNow event log, 141,712 events)
+path: ../artifacts/raw/incident_event_log.csv

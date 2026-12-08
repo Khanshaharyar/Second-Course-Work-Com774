@@ -1,0 +1,22 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.json
+type: command
+name: incident_register_model
+display_name: Register model
+description: Registers the model in the workspace model registry only when the quality gate passed.
+inputs:
+  model_input:
+    type: mlflow_model
+  evaluation_input:
+    type: uri_folder
+  model_name:
+    type: string
+  model_type:
+    type: string
+code: ../..
+environment: azureml:incident-sla-env@latest
+command: >-
+  python -m src.components.model_registration
+  --model_dir ${{inputs.model_input}}
+  --evaluation_dir ${{inputs.evaluation_input}}
+  --model_name ${{inputs.model_name}}
+  --model_type ${{inputs.model_type}}

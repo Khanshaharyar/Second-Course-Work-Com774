@@ -1,0 +1,15 @@
+.git/
+.github/
+.dvc/
+.pytest_cache/
+venv/
+.venv/
+artifacts/
+mlruns/
+notebooks/
+presentation/
+tests/
+azureml/
+*.pdf
+*.md
+**/__pycache__/

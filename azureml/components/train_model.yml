@@ -1,0 +1,42 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.json
+type: command
+name: incident_train_model
+display_name: Train SLA model
+description: Trains the preprocessing and classifier pipeline with stratified cross-validation and saves it as an MLflow model.
+inputs:
+  processed_data:
+    type: uri_folder
+  model_type:
+    type: string
+    default: logistic_regression
+    enum: [logistic_regression, random_forest, gradient_boosting]
+  c:
+    type: number
+    default: 1.0
+  n_estimators:
+    type: integer
+    default: 200
+  max_depth:
+    type: integer
+    default: 0
+  learning_rate:
+    type: number
+    default: 0.1
+  cv_folds:
+    type: integer
+    default: 5
+outputs:
+  model_output:
+    type: mlflow_model
+code: ../..
+environment: azureml:incident-sla-env@latest
+command: >-
+  python -m src.components.model_trainer
+  --train_data ${{inputs.processed_data}}
+  --model_output ${{outputs.model_output}}
+  --model_type ${{inputs.model_type}}
+  --c ${{inputs.c}}
+  --n_estimators ${{inputs.n_estimators}}
+  --max_depth ${{inputs.max_depth}}
+  --learning_rate ${{inputs.learning_rate}}
+  --cv_folds ${{inputs.cv_folds}}

@@ -1,0 +1,55 @@
+$schema: https://azuremlschemas.azureedge.net/latest/pipelineJob.schema.json
+type: pipeline
+experiment_name: incident-sla-mlops
+display_name: incident-sla-pipeline
+description: Prepare data, train, evaluate with a quality gate and register the SLA breach classifier.
+
+settings:
+  default_compute: azureml:cpu-cluster
+  continue_on_step_failure: false
+
+inputs:
+  raw_data:
+    type: uri_file
+    path: azureml:incident-event-log:1
+  model_name: incident-sla-model
+  model_type: logistic_regression
+  c: 1.0
+  n_estimators: 200
+  max_depth: 0
+  learning_rate: 0.1
+
+jobs:
+  prep_data:
+    type: command
+    component: ./components/prep_data.yml
+    inputs:
+      raw_data: ${{parent.inputs.raw_data}}
+
+  train_model:
+    type: command
+    component: ./components/train_model.yml
+    inputs:
+      processed_data: ${{parent.jobs.prep_data.outputs.processed_data}}
+      model_type: ${{parent.inputs.model_type}}
+      c: ${{parent.inputs.c}}
+      n_estimators: ${{parent.inputs.n_estimators}}
+      max_depth: ${{parent.inputs.max_depth}}
+      learning_rate: ${{parent.inputs.learning_rate}}
+
+  evaluate_model:
+    type: command
+    component: ./components/evaluate_model.yml
+    inputs:
+      model_input: ${{parent.jobs.train_model.outputs.model_output}}
+      processed_data: ${{parent.jobs.prep_data.outputs.processed_data}}
+      model_name: ${{parent.inputs.model_name}}
+
+  register_model:
+    type: command
+    component: ./components/register_model.yml
+    inputs:
+      model_input: ${{parent.jobs.train_model.outputs.model_output}}
+      evaluation_input: ${{parent.jobs.evaluate_model.outputs.evaluation_output}}
+      model_name: ${{parent.inputs.model_name}}
+      model_type: ${{parent.inputs.model_type}}

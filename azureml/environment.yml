@@ -1,0 +1,5 @@
+$schema: https://azuremlschemas.azureedge.net/latest/environment.schema.json
+name: incident-sla-env
+description: Python 3.11 runtime for the incident SLA pipeline (pandas, scikit-learn, MLflow)
+image: mcr.microsoft.com/azureml/openmpi4.1.0-ubuntu22.04:latest
+conda_file: conda.yml

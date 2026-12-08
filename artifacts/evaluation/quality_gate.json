@@ -1,0 +1,11 @@
+{
+  "checks": {
+    "beats_baseline": true,
+    "meets_min_f1": true,
+    "meets_min_roc_auc": true,
+    "no_regression": true
+  },
+  "previous_registered_score": null,
+  "primary_metric": "roc_auc",
+  "deploy_flag": 1
+}

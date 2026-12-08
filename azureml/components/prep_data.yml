@@ -1,0 +1,25 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.json
+type: command
+name: incident_prep_data
+display_name: Prepare incident data
+description: Cleans the raw event log, builds one row per incident, engineers features and makes a stratified train/test split.
+inputs:
+  raw_data:
+    type: uri_file
+  test_size:
+    type: number
+    default: 0.2
+  random_state:
+    type: integer
+    default: 42
+outputs:
+  processed_data:
+    type: uri_folder
+code: ../..
+environment: azureml:incident-sla-env@latest
+command: >-
+  python -m src.components.data_preprocessing
+  --raw_data ${{inputs.raw_data}}
+  --output_dir ${{outputs.processed_data}}
+  --test_size ${{inputs.test_size}}
+  --random_state ${{inputs.random_state}}

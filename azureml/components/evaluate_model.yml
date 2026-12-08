@@ -1,0 +1,39 @@
+$schema: https://azuremlschemas.azureedge.net/latest/commandComponent.schema.json
+type: command
+name: incident_evaluate_model
+display_name: Evaluate model and quality gate
+description: Scores the hold-out test set, compares against a majority-class baseline, the minimum thresholds and the latest registered model.
+inputs:
+  model_input:
+    type: mlflow_model
+  processed_data:
+    type: uri_folder
+  model_name:
+    type: string
+  min_f1:
+    type: number
+    default: 0.85
+  min_roc_auc:
+    type: number
+    default: 0.90
+  primary_metric:
+    type: string
+    default: roc_auc
+  tolerance:
+    type: number
+    default: 0.005
+outputs:
+  evaluation_output:
+    type: uri_folder
+code: ../..
+environment: azureml:incident-sla-env@latest
+command: >-
+  python -m src.components.model_evaluation
+  --model_dir ${{inputs.model_input}}
+  --data_dir ${{inputs.processed_data}}
+  --output_dir ${{outputs.evaluation_output}}
+  --model_name ${{inputs.model_name}}
+  --min_f1 ${{inputs.min_f1}}
+  --min_roc_auc ${{inputs.min_roc_auc}}
+  --primary_metric ${{inputs.primary_metric}}
+  --tolerance ${{inputs.tolerance}}

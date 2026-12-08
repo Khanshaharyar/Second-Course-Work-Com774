@@ -1,0 +1,22 @@
+ingest:
+  url: https://archive.ics.uci.edu/static/public/498/incident+management+process+enriched+event+log.zip
+  file_name: incident_event_log.csv
+
+preprocess:
+  test_size: 0.2
+  random_state: 42
+
+train:
+  model_type: logistic_regression
+  c: 1.0
+  n_estimators: 200
+  max_depth: 0
+  learning_rate: 0.1
+  cv_folds: 5
+  random_state: 42
+
+evaluate:
+  min_f1: 0.85
+  min_roc_auc: 0.90
+  primary_metric: roc_auc
+  tolerance: 0.005

@@ -1,0 +1,72 @@
+stages:
+  ingest:
+    cmd: python -m src.components.data_ingestion --url ${ingest.url} --output_dir artifacts/raw --file_name ${ingest.file_name}
+    deps:
+      - src/components/data_ingestion.py
+    params:
+      - ingest
+    outs:
+      - artifacts/raw/${ingest.file_name}
+
+  preprocess:
+    cmd: >-
+      python -m src.components.data_preprocessing
+      --raw_data artifacts/raw/${ingest.file_name}
+      --output_dir artifacts/processed
+      --test_size ${preprocess.test_size}
+      --random_state ${preprocess.random_state}
+    deps:
+      - artifacts/raw/${ingest.file_name}
+      - src/components/data_preprocessing.py
+    params:
+      - preprocess
+    outs:
+      - artifacts/processed
+
+  train:
+    cmd: >-
+      python -m src.components.model_trainer
+      --train_data artifacts/processed
+      --model_output artifacts/model
+      --model_type ${train.model_type}
+      --c ${train.c}
+      --n_estimators ${train.n_estimators}
+      --max_depth ${train.max_depth}
+      --learning_rate ${train.learning_rate}
+      --cv_folds ${train.cv_folds}
+      --random_state ${train.random_state}
+    deps:
+      - artifacts/processed
+      - src/components/features.py
+      - src/components/model_trainer.py
+    params:
+      - train
+    outs:
+      - artifacts/model
+
+  evaluate:
+    cmd: >-
+      python -m src.components.model_evaluation
+      --model_dir artifacts/model
+      --data_dir artifacts/processed
+      --output_dir artifacts/evaluation
+      --min_f1 ${evaluate.min_f1}
+      --min_roc_auc ${evaluate.min_roc_auc}
+      --primary_metric ${evaluate.primary_metric}
+      --tolerance ${evaluate.tolerance}
+    deps:
+      - artifacts/model
+      - artifacts/processed
+      - src/components/model_evaluation.py
+    params:
+      - evaluate
+    metrics:
+      - artifacts/evaluation/metrics.json:
+          cache: false
+      - artifacts/evaluation/quality_gate.json:
+          cache: false
+    plots:
+      - artifacts/evaluation/confusion_matrix.png:
+          cache: false
+      - artifacts/evaluation/roc_curve.png:
+          cache: false

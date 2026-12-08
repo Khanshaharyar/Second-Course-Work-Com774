@@ -1,0 +1,124 @@
+schema: '2.0'
+stages:
+  ingest:
+    cmd: python -m src.components.data_ingestion --url 
+      https://archive.ics.uci.edu/static/public/498/incident+management+process+enriched+event+log.zip
+      --output_dir artifacts/raw --file_name incident_event_log.csv
+    deps:
+    - path: src/components/data_ingestion.py
+      hash: md5
+      md5: 3489edc24f5823eb31bf24e541082fc1
+      size: 1864
+    params:
+      params.yaml:
+        ingest:
+          url: 
+            https://archive.ics.uci.edu/static/public/498/incident+management+process+enriched+event+log.zip
+          file_name: incident_event_log.csv
+    outs:
+    - path: artifacts/raw/incident_event_log.csv
+      hash: md5
+      md5: f5aa012e580bab2abdf21cdb3556ab06
+      size: 46212397
+  preprocess:
+    cmd: python -m src.components.data_preprocessing --raw_data 
+      artifacts/raw/incident_event_log.csv --output_dir artifacts/processed 
+      --test_size 0.2 --random_state 42
+    deps:
+    - path: artifacts/raw/incident_event_log.csv
+      hash: md5
+      md5: f5aa012e580bab2abdf21cdb3556ab06
+      size: 46212397
+    - path: src/components/data_preprocessing.py
+      hash: md5
+      md5: abcb207ffe7c5e9205fae6d221838f24
+      size: 5849
+    params:
+      params.yaml:
+        preprocess:
+          test_size: 0.2
+          random_state: 42
+    outs:
+    - path: artifacts/processed
+      hash: md5
+      md5: 20d8729f6a8c0fdff26488f6d14dbbc4.dir
+      size: 5344434
+      nfiles: 3
+  train:
+    cmd: python -m src.components.model_trainer --train_data artifacts/processed
+      --model_output artifacts/model --model_type logistic_regression --c 1.0 
+      --n_estimators 200 --max_depth 0 --learning_rate 0.1 --cv_folds 5 
+      --random_state 42
+    deps:
+    - path: artifacts/processed
+      hash: md5
+      md5: 20d8729f6a8c0fdff26488f6d14dbbc4.dir
+      size: 5344434
+      nfiles: 3
+    - path: src/components/features.py
+      hash: md5
+      md5: a0f3324a15cd9b1d09e318a3854305ac
+      size: 2522
+    - path: src/components/model_trainer.py
+      hash: md5
+      md5: 50be7aa057b903f2adfe9251387c98af
+      size: 4499
+    params:
+      params.yaml:
+        train:
+          model_type: logistic_regression
+          c: 1.0
+          n_estimators: 200
+          max_depth: 0
+          learning_rate: 0.1
+          cv_folds: 5
+          random_state: 42
+    outs:
+    - path: artifacts/model
+      hash: md5
+      md5: 528b8e25677ea17634eec83fd4bc3baf.dir
+      size: 172377
+      nfiles: 14
+  evaluate:
+    cmd: python -m src.components.model_evaluation --model_dir artifacts/model 
+      --data_dir artifacts/processed --output_dir artifacts/evaluation --min_f1 
+      0.85 --min_roc_auc 0.9 --primary_metric roc_auc --tolerance 0.005
+    deps:
+    - path: artifacts/model
+      hash: md5
+      md5: 528b8e25677ea17634eec83fd4bc3baf.dir
+      size: 172377
+      nfiles: 14
+    - path: artifacts/processed
+      hash: md5
+      md5: 20d8729f6a8c0fdff26488f6d14dbbc4.dir
+      size: 5344434
+      nfiles: 3
+    - path: src/components/model_evaluation.py
+      hash: md5
+      md5: 3c9f96de722170593d2868afa55e2f22
+      size: 5651
+    params:
+      params.yaml:
+        evaluate:
+          min_f1: 0.85
+          min_roc_auc: 0.9
+          primary_metric: roc_auc
+          tolerance: 0.005
+    outs:
+    - path: artifacts/evaluation/confusion_matrix.png
+      hash: md5
+      md5: 8763313e8e58eb3bedb7597842465f10
+      size: 33485
+    - path: artifacts/evaluation/metrics.json
+      hash: md5
+      md5: d7bb9c78597e0dc78e3aa2b34a193678
+      size: 214
+    - path: artifacts/evaluation/quality_gate.json
+      hash: md5
+      md5: b460aaac578dcb880f488fc9f3526b61
+      size: 230
+    - path: artifacts/evaluation/roc_curve.png
+      hash: md5
+      md5: 1a934509780914249f7cea3fe9f8f2d2
+      size: 37126
