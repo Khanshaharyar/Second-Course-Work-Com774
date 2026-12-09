@@ -2,5 +2,5 @@ $schema: https://azuremlschemas.azureedge.net/latest/managedOnlineDeployment.sch
 name: blue
 endpoint_name: incident-sla-endpoint
 model: azureml:incident-sla-model:1
-instance_type: Standard_DS2_v2
+instance_type: Standard_F4s_v2
 instance_count: 1

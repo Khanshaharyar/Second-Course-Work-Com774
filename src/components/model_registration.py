@@ -6,7 +6,9 @@ from pathlib import Path
 
 import mlflow
 import mlflow.sklearn
+from mlflow.models import get_model_info
 
+from src.components.model_trainer import SERVING_REQUIREMENTS
 from src.logger import get_logger
 
 logger = get_logger(__name__)
@@ -34,7 +36,11 @@ def main() -> None:
             return
 
         model = mlflow.sklearn.load_model(args.model_dir)
-        mlflow.sklearn.log_model(model, artifact_path="model", code_paths=[str(SRC_DIR)])
+        mlflow.sklearn.log_model(
+            model, artifact_path="model", code_paths=[str(SRC_DIR)],
+            signature=get_model_info(args.model_dir).signature,
+            extra_pip_requirements=SERVING_REQUIREMENTS,
+        )
 
         tags = {name: f"{value:.4f}" for name, value in metrics.items()}
         tags["model_type"] = args.model_type

@@ -22,6 +22,8 @@ logger = get_logger(__name__)
 
 SRC_DIR = Path(__file__).resolve().parents[1]
 MODEL_TYPES = ("logistic_regression", "random_forest", "gradient_boosting")
+# Imported by the Azure ML no-code MLflow scoring script on managed online endpoints
+SERVING_REQUIREMENTS = ["azureml-ai-monitoring==1.0.0"]
 
 
 def build_classifier(model_type: str, c: float = 1.0, n_estimators: int = 200, max_depth: int = 0,
@@ -101,6 +103,7 @@ def main() -> None:
             shutil.rmtree(output)
         mlflow.sklearn.save_model(
             pipeline, path=str(output), signature=signature, code_paths=[str(SRC_DIR)],
+            extra_pip_requirements=SERVING_REQUIREMENTS,
         )
         logger.info("Model saved to %s", output)
 

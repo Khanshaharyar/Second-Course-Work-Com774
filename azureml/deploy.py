@@ -6,6 +6,7 @@ Usage (from the repository root):
     python azureml/deploy.py deploy
     python azureml/deploy.py deploy --model_version 2
     python azureml/deploy.py test --endpoint_name <name>
+    python azureml/deploy.py logs --endpoint_name <name>
     python azureml/deploy.py delete --endpoint_name <name>
 """
 
@@ -52,28 +53,39 @@ def test(ml_client, args) -> None:
     print(f"Predictions (1 = will exceed SLA): {response}")
 
 
+def logs(ml_client, args) -> None:
+    for container in ("inference-server", "storage-initializer"):
+        print(f"===== {container} =====")
+        print(ml_client.online_deployments.get_logs(
+            name=args.deployment_name, endpoint_name=args.endpoint_name,
+            lines=args.lines, container_type=container,
+        ))
+
+
 def delete(ml_client, args) -> None:
     ml_client.online_endpoints.begin_delete(name=args.endpoint_name).result()
     print(f"Endpoint {args.endpoint_name} deleted")
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Deploy, test or delete the SLA model endpoint")
-    parser.add_argument("action", choices=["deploy", "test", "delete"])
+    parser = argparse.ArgumentParser(description="Deploy, test, inspect or delete the SLA model endpoint")
+    parser.add_argument("action", choices=["deploy", "test", "logs", "delete"])
     parser.add_argument("--endpoint_name", default="")
     parser.add_argument("--model_name", default="incident-sla-model")
     parser.add_argument("--model_version", default="")
-    parser.add_argument("--instance_type", default="Standard_DS2_v2")
+    parser.add_argument("--instance_type", default="Standard_F4s_v2")
+    parser.add_argument("--deployment_name", default="blue")
+    parser.add_argument("--lines", type=int, default=150)
     parser.add_argument("--request_file", default=AZUREML_DIR / "sample_request.json", type=Path)
     parser.add_argument("--config", default=str(REPO_ROOT / "config.json"))
     parser.add_argument("--tenant_id", default="")
     args = parser.parse_args()
 
-    if args.action in ("test", "delete") and not args.endpoint_name:
+    if args.action in ("test", "logs", "delete") and not args.endpoint_name:
         parser.error(f"{args.action} needs --endpoint_name")
 
     ml_client = get_client(args.config, args.tenant_id)
-    {"deploy": deploy, "test": test, "delete": delete}[args.action](ml_client, args)
+    {"deploy": deploy, "test": test, "logs": logs, "delete": delete}[args.action](ml_client, args)
 
 
 if __name__ == "__main__":
